@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SEMW Call Flow Assistant</title>
+    
+    <!-- Dependencies: Tailwind for Styling, Lucide for Icons -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; }
+        .glass-panel { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        
+        /* Custom scrollbar for better aesthetics */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        /* Utility class for JS toggling */
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <!-- VIEW 1: SETUP SCREEN -->
+    <div id="setup-view" class="min-h-screen flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-8 fade-in border border-slate-200">
+            <div class="flex items-center justify-center mb-6 text-blue-600">
+                <i data-lucide="phone-call" width="48" height="48"></i>
+            </div>
+            <h1 class="text-2xl font-bold text-center text-slate-800 mb-2">SEMW Call Prep</h1>
+            <p class="text-slate-500 text-center mb-8 text-sm">Configure your variables before dialing Rebecca.</p>
+            
+            <div class="space-y-6">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Referring Employee Name</label>
+                    <input 
+                        id="empNameInput"
+                        type="text" 
+                        class="w-full px-4 py-3 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-slate-800"
+                        placeholder="e.g., John Smith"
+                    />
+                </div>
+
+                <label class="flex items-start space-x-3 cursor-pointer group p-3 rounded-lg hover:bg-slate-50 transition-colors border border-transparent hover:border-slate-200">
+                    <div class="flex-shrink-0 mt-0.5">
+                        <input 
+                            id="permCheckbox"
+                            type="checkbox" 
+                            class="w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                            checked
+                        />
+                    </div>
+                    <div>
+                        <span class="block text-sm font-medium text-slate-800 group-hover:text-blue-700">I have permission to use their name</span>
+                        <span class="block text-xs text-slate-500 mt-1">Uncheck this to use the anonymous referral script.</span>
+                    </div>
+                </label>
+
+                <div class="bg-amber-50 border border-amber-200 p-4 rounded-lg text-sm text-amber-800 flex items-start space-x-3">
+                    <i data-lucide="alert-circle" class="flex-shrink-0 mt-0.5 text-amber-600" width="18" height="18"></i>
+                    <div>
+                        <strong>Pre-call Action:</strong> Did you send the employee a quick note? <br/>
+                        <span class="italic">"I’m planning to mention you said it could be worthwhile for Rebecca and me to connect—is that okay?"</span>
+                    </div>
+                </div>
+
+                <button 
+                    id="startBtn"
+                    class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 px-4 rounded-lg shadow-md transition-all flex items-center justify-center space-x-2 active:scale-95"
+                >
+                    <span>Start Call Dashboard</span>
+                    <i data-lucide="arrow-right" width="18" height="18"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- VIEW 2: MAIN APP DASHBOARD -->
+    <div id="app-view" class="hidden min-h-screen flex-col h-screen overflow-hidden">
+        <!-- Header NavBar -->
+        <header class="bg-white shadow-sm border-b border-slate-200 shrink-0 z-20 relative">
+            <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+                <div class="flex items-center space-x-2">
+                    <div class="bg-blue-600 text-white p-1.5 rounded-lg">
+                        <i data-lucide="phone-outgoing" width="20" height="20"></i>
+                    </div>
+                    <span class="font-bold text-slate-800 text-lg hidden sm:block">SEMW Prep</span>
+                </div>
+                
+                <nav class="flex items-center space-x-1 sm:space-x-2 overflow-x-auto no-scrollbar mask-edges">
+                    <button data-tab="tab-call" class="nav-btn bg-blue-50 text-blue-700 px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold transition-colors flex items-center space-x-1.5 whitespace-nowrap">
+                        <i data-lucide="phone-call" width="16" height="16"></i> <span class="hidden sm:inline">Live Call</span>
+                    </button>
+                    <button data-tab="tab-gatekeeper" class="nav-btn text-slate-600 hover:bg-slate-100 px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold transition-colors flex items-center space-x-1.5 whitespace-nowrap">
+                        <i data-lucide="shield" width="16" height="16"></i> <span class="hidden sm:inline">Gatekeeper</span>
+                    </button>
+                    <button data-tab="tab-voicemail" class="nav-btn text-slate-600 hover:bg-slate-100 px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold transition-colors flex items-center space-x-1.5 whitespace-nowrap">
+                        <i data-lucide="voicemail" width="16" height="16"></i> <span class="hidden sm:inline">Voicemail</span>
+                    </button>
+                    <button data-tab="tab-email" class="nav-btn text-slate-600 hover:bg-slate-100 px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold transition-colors flex items-center space-x-1.5 whitespace-nowrap">
+                        <i data-lucide="mail" width="16" height="16"></i> <span class="hidden sm:inline">Email</span>
+                    </button>
+                </nav>
+                
+                <button id="resetBtn" class="text-slate-400 hover:text-slate-700 ml-4 p-2 rounded-lg hover:bg-slate-100 transition-colors" title="Settings">
+                    <i data-lucide="settings" width="20" height="20"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 overflow-auto bg-slate-100 p-4 lg:p-8">
+            <div class="max-w-7xl mx-auto h-full">
+                
+                <!-- TAB: LIVE CALL -->
+                <div id="tab-call" class="tab-content h-full">
+                    <div class="flex flex-col lg:flex-row gap-6 h-full">
+                        
+                        <!-- Left Column - Main Script -->
+                        <div class="flex-1 flex flex-col space-y-4 max-w-3xl">
+                            <div class="flex items-center justify-between bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+                                <h2 class="text-lg font-bold text-slate-800 flex items-center space-x-2">
+                                    <i data-lucide="message-square-text" class="text-blue-500" width="24" height="24"></i>
+                                    <span>Primary Script</span>
+                                </h2>
+                                <label class="flex items-center space-x-2 cursor-pointer bg-slate-100 px-3 py-1.5 rounded-full hover:bg-slate-200 transition-colors">
+                                    <input 
+                                        id="rushedCheckbox"
+                                        type="checkbox" 
+                                        class="rounded text-blue-600 focus:ring-blue-500 w-4 h-4"
+                                    />
+                                    <span class="text-sm font-semibold text-slate-700">Prospect sounds rushed?</span>
+                                </label>
+                            </div>
+
+                            <div class="flex-1 overflow-y-auto pr-2 pb-20 lg:pb-0 space-y-4 custom-scrollbar">
+                                
+                                <!-- Standard Script -->
+                                <div id="standard-script" class="space-y-4 fade-in">
+                                    <div class="bg-white p-6 rounded-xl shadow-sm border-l-4 border-l-blue-500 border border-slate-200">
+                                        <p class="text-xl text-slate-800 leading-relaxed font-medium">
+                                            “Hi Rebecca, this is Michael Pitts with The Gentleman of Marketing here in Orlando. Did I catch you with 30 seconds?”
+                                        </p>
+                                    </div>
+                                    <div class="flex justify-center">
+                                        <span class="bg-slate-200 text-slate-600 text-xs font-bold uppercase tracking-wider py-1 px-3 rounded-full">
+                                            If Yes, continue
+                                        </span>
+                                    </div>
+                                    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 hover:border-blue-300 transition-colors">
+                                        <p class="text-lg text-slate-800 leading-relaxed">
+                                            “Great. <span class="dyn-ref-standard bg-blue-100 text-blue-800 font-semibold px-1 rounded"></span> They spoke very highly of SEMW and felt it could be worthwhile for us to connect.”
+                                        </p>
+                                    </div>
+                                    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 hover:border-blue-300 transition-colors">
+                                        <p class="text-lg text-slate-800 leading-relaxed">
+                                            “I spent a little time looking at the business and your online presence. First, I want to say I was impressed by the legacy you’ve built—44 years of quality repair—and the caliber of work your team is showing, including the larger motor and boiler-feed-pump projects.”
+                                        </p>
+                                    </div>
+                                    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 hover:border-blue-300 transition-colors">
+                                        <p class="text-lg text-slate-800 leading-relaxed">
+                                            “I also put together a brief visibility snapshot. It confirmed that SEMW already has a strong reputation and is showing up in local and AI search, but I found a few practical gaps in how that credibility gets translated into the right calls and commercial opportunities.”
+                                        </p>
+                                    </div>
+                                    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 hover:border-blue-300 transition-colors">
+                                        <p class="text-lg text-slate-800 leading-relaxed">
+                                            “I’m not calling to pitch you on social media or sell you something over the phone. I’d like to schedule 20 minutes to show you the findings and a few ideas around local visibility, reviews, search capture, and converting more of the right facility and industrial inquiries.”
+                                        </p>
+                                    </div>
+                                    <div class="bg-emerald-50 p-6 rounded-xl shadow-sm border border-emerald-200 border-l-4 border-l-emerald-500">
+                                        <p class="text-xl text-emerald-900 leading-relaxed font-bold">
+                                            “Would you be open to a short meeting next week—perhaps Tuesday morning or Thursday afternoon?”
+                                        </p>
+                                    </div>
+                                    <div class="flex justify-center pb-8">
+                                        <span class="bg-slate-800 text-white text-sm font-bold uppercase tracking-wider py-2 px-6 rounded-full shadow-md animate-pulse">
+                                            Pause. Let her respond.
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <!-- Rushed Script (Hidden by default) -->
+                                <div id="rushed-script" class="hidden space-y-4 fade-in">
+                                    <div class="bg-amber-50 p-4 rounded-xl border border-amber-200 mb-2">
+                                        <p class="text-amber-800 text-sm font-semibold flex items-center space-x-2">
+                                            <i data-lucide="timer" width="16" height="16"></i> <span>Shorter version engaged.</span>
+                                        </p>
+                                    </div>
+                                    <div class="bg-white p-6 rounded-xl shadow-sm border-l-4 border-l-amber-500 border border-slate-200">
+                                        <p class="text-xl text-slate-800 leading-relaxed font-medium">
+                                            “Hi Rebecca, Michael Pitts with The Gentleman of Marketing. <span class="dyn-ref-standard bg-amber-100 text-amber-800 font-semibold px-1 rounded"></span>"
+                                        </p>
+                                        <br/>
+                                        <p class="text-xl text-slate-800 leading-relaxed font-medium">
+                                            "I reviewed SEMW’s online presence and found that the company has strong authority already, but there are a few gaps that may be preventing the right industrial buyers from finding and choosing you as easily as they should."
+                                        </p>
+                                        <br/>
+                                        <p class="text-xl text-emerald-900 leading-relaxed font-bold bg-emerald-50 p-4 rounded-lg border border-emerald-200">
+                                            "I have a company-specific, 20-minute walkthrough—not a generic marketing pitch. Would you be open to meeting next week?”
+                                        </p>
+                                    </div>
+                                    <div class="flex justify-center pb-8">
+                                        <span class="bg-slate-800 text-white text-sm font-bold uppercase tracking-wider py-2 px-6 rounded-full shadow-md animate-pulse">
+                                            Pause. Let her respond.
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right Column - Objection Handling -->
+                        <div class="w-full lg:w-96 flex flex-col space-y-4 fixed bottom-0 left-0 right-0 p-4 bg-slate-100 border-t border-slate-300 lg:relative lg:p-0 lg:bg-transparent lg:border-none z-10 shadow-[0_-10px_20px_rgba(0,0,0,0.1)] lg:shadow-none">
+                            
+                            <!-- Objection Overlay/Display Area -->
+                            <div id="objection-overlay" class="hidden absolute lg:relative bottom-full lg:bottom-auto left-0 right-0 mb-4 lg:mb-0 p-4 lg:p-0 fade-in">
+                                <div class="bg-slate-800 text-white p-5 rounded-2xl shadow-2xl relative border border-slate-700">
+                                    <button id="closeObjectionBtn" class="absolute top-3 right-3 text-slate-400 hover:text-white bg-slate-700 hover:bg-slate-600 rounded-full p-1 transition-colors">
+                                        <i data-lucide="x" width="18" height="18"></i>
+                                    </button>
+                                    
+                                    <div id="obj-who_referred" class="obj-content hidden">
+                                        <h3 class="text-amber-400 font-bold mb-3 flex items-center space-x-2"><i data-lucide="user-search" width="18" height="18"></i> <span>Who referred you?</span></h3>
+                                        <p id="dyn-obj-who" class="text-lg leading-relaxed"></p>
+                                    </div>
+
+                                    <div id="obj-what_found" class="obj-content hidden">
+                                        <h3 class="text-amber-400 font-bold mb-3 flex items-center space-x-2"><i data-lucide="search" width="18" height="18"></i> <span>What did you find?</span></h3>
+                                        <p class="text-lg leading-relaxed mb-3">“The good news is SEMW’s foundation of credibility is already evident. You appear in AI-driven service recommendations and have strong local visibility. The opportunity is that the broader path from discovery to contact is not fully aligned—there are listing inconsistencies, limited review momentum, service-specific search opportunities, and no apparent paid-search coverage for urgent intent.”</p>
+                                        <p class="text-lg leading-relaxed font-semibold text-emerald-300">“Rather than give you a rushed version on the phone, I would prefer to walk you through the few findings that matter and what I would prioritize first.”</p>
+                                        <div class="mt-4 text-xs text-slate-400 bg-slate-900 p-3 rounded-lg">
+                                            *Tip: Report found SEMW in 75 AI-search responses, but incomplete listings, only 18 reviews (no monthly growth), no ads, limited organic traffic.
+                                        </div>
+                                    </div>
+
+                                    <div id="obj-have_marketing" class="obj-content hidden">
+                                        <h3 class="text-amber-400 font-bold mb-3 flex items-center space-x-2"><i data-lucide="megaphone" width="18" height="18"></i> <span>We already have marketing</span></h3>
+                                        <p class="text-lg leading-relaxed mb-3">“That is good to hear—and I would not recommend disrupting anything that is working. My view is that SEMW already has excellent proof: the work, the people, the legacy, and the certifications. My focus is making those assets more discoverable and more likely to convert into the precise types of calls and accounts you want.”</p>
+                                        <p class="text-lg leading-relaxed font-semibold text-emerald-300">“I would be happy to offer the audit as a second perspective. If there is nothing meaningful to improve, I will tell you that.”</p>
+                                    </div>
+
+                                    <div id="obj-get_referrals" class="obj-content hidden">
+                                        <h3 class="text-amber-400 font-bold mb-3 flex items-center space-x-2"><i data-lucide="users" width="18" height="18"></i> <span>We get referrals</span></h3>
+                                        <p class="text-lg leading-relaxed mb-3">“That makes complete sense for a company with SEMW’s reputation. My goal is not to replace referrals—it is to support them. When a facility manager gets SEMW’s name from a colleague, they validate it online before they call.”</p>
+                                        <p class="text-lg leading-relaxed font-semibold text-emerald-300">“I found a few straightforward ways to make that validation stronger and to capture similar buyers who are searching without a referral.”</p>
+                                        <div class="mt-4 text-xs text-slate-400 bg-slate-900 p-3 rounded-lg">
+                                            *Tip: SEMW has 4.5 avg but limited review-source diversity and incomplete directories.
+                                        </div>
+                                    </div>
+
+                                    <div id="obj-send_info" class="obj-content hidden">
+                                        <h3 class="text-amber-400 font-bold mb-3 flex items-center space-x-2"><i data-lucide="send" width="18" height="18"></i> <span>Send information</span></h3>
+                                        <p class="text-lg leading-relaxed mb-3">“I’m happy to send a short summary. The most useful part is company-specific, though, so I would rather give you the context in a 20-minute conversation than send a generic deck.”</p>
+                                        <p class="text-lg leading-relaxed font-semibold text-emerald-300">“What is usually easier for you: early morning or late afternoon?”</p>
+                                        <div class="mt-4 pt-4 border-t border-slate-600">
+                                            <button data-obj="send_info_insists" class="obj-btn-trigger w-full bg-slate-700 hover:bg-slate-600 text-sm py-2 rounded-lg transition-colors flex items-center justify-center space-x-2">
+                                                <span>If she insists...</span> <i data-lucide="arrow-right" width="14" height="14"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div id="obj-send_info_insists" class="obj-content hidden">
+                                        <h3 class="text-amber-400 font-bold mb-3 flex items-center space-x-2"><i data-lucide="mail-warning" width="18" height="18"></i> <span>If she insists on info</span></h3>
+                                        <p class="text-lg leading-relaxed mb-3">“Of course. What is the best email for you?”</p>
+                                        <p class="text-lg leading-relaxed font-semibold text-emerald-300">“I’ll send three concise observations, then I’ll follow up next week to see whether a short meeting makes sense.”</p>
+                                        <button data-obj="send_info" class="obj-btn-trigger mt-4 text-sm text-slate-400 hover:text-white flex items-center space-x-1">
+                                            <i data-lucide="arrow-left" width="14" height="14"></i> <span>Back</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+                                <h3 class="text-sm font-bold text-slate-500 uppercase tracking-wider mb-3 flex items-center space-x-2">
+                                    <i data-lucide="shield-alert" width="16" height="16"></i> <span>Objection Handlers</span>
+                                </h3>
+                                <div class="grid grid-cols-2 lg:grid-cols-1 gap-2">
+                                    <button data-obj="who_referred" class="obj-btn-trigger text-left px-4 py-3 rounded-lg border font-semibold transition-all bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-100">
+                                        "Who referred you?"
+                                    </button>
+                                    <button data-obj="what_found" class="obj-btn-trigger text-left px-4 py-3 rounded-lg border font-semibold transition-all bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-100">
+                                        "What did you find?"
+                                    </button>
+                                    <button data-obj="have_marketing" class="obj-btn-trigger text-left px-4 py-3 rounded-lg border font-semibold transition-all bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-100">
+                                        "Have marketing"
+                                    </button>
+                                    <button data-obj="get_referrals" class="obj-btn-trigger text-left px-4 py-3 rounded-lg border font-semibold transition-all bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-100">
+                                        "We get referrals"
+                                    </button>
+                                    <button data-obj="send_info" class="obj-btn-trigger col-span-2 lg:col-span-1 text-left px-4 py-3 rounded-lg border font-semibold transition-all bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-100">
+                                        "Send info"
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div class="hidden lg:block bg-slate-50 p-4 rounded-xl border border-slate-200 mt-auto">
+                                <h4 class="text-xs font-bold text-slate-500 uppercase mb-2">Context to keep in mind</h4>
+                                <ul class="text-xs text-slate-600 space-y-2 list-disc pl-4">
+                                    <li><strong>44-year legacy</strong>, high capability repair work.</li>
+                                    <li>Recent posts: 250 HP overhaul, 1,000 HP boiler-feed-pump.</li>
+                                    <li>Show respect, don't just dump the report.</li>
+                                    <li>Goal is 1 ask: <strong>A 20 min meeting.</strong></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB: GATEKEEPER -->
+                <div id="tab-gatekeeper" class="tab-content hidden h-full">
+                    <div class="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-200 max-w-3xl mx-auto fade-in">
+                        <div class="flex items-center space-x-3 text-indigo-600 mb-6 border-b border-slate-100 pb-4">
+                            <i data-lucide="shield" width="28" height="28"></i>
+                            <h2 class="text-2xl font-bold text-slate-800">Gatekeeper Script</h2>
+                        </div>
+                        <div class="space-y-6">
+                            <div class="bg-indigo-50 p-6 rounded-xl border border-indigo-100 text-lg md:text-xl text-slate-800 leading-relaxed font-medium">
+                                “Hi, I’m Michael Pitts with The Gentleman of Marketing in Orlando. 
+                                <div class="my-4 bg-indigo-100 text-indigo-900 font-semibold px-3 py-2 rounded border border-indigo-200 inline-block dyn-ref-gatekeeper">
+                                    <!-- Dynamic Gatekeeper Text -->
+                                </div> 
+                                about a brief, company-specific discussion on SEMW’s digital visibility and how facility and industrial decision-makers find the business."
+                                <br/><br/>
+                                "I’ve prepared a short online-presence snapshot, and I’d like to schedule 20 minutes to share the relevant findings."
+                                <br/><br/>
+                                <span class="font-bold text-indigo-900 block mt-2 bg-indigo-200/50 p-3 rounded-lg">
+                                    "What is the best way to get that on Rebecca’s calendar?”
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB: VOICEMAIL -->
+                <div id="tab-voicemail" class="tab-content hidden h-full">
+                    <div class="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-200 max-w-3xl mx-auto fade-in">
+                        <div class="flex items-center space-x-3 text-rose-500 mb-6 border-b border-slate-100 pb-4">
+                            <i data-lucide="voicemail" width="28" height="28"></i>
+                            <h2 class="text-2xl font-bold text-slate-800">Voicemail Script</h2>
+                        </div>
+                        <div class="bg-rose-50 p-6 md:p-8 rounded-xl border border-rose-100 text-lg md:text-xl text-slate-800 leading-relaxed">
+                            “Hi Rebecca, this is Michael Pitts with The Gentleman of Marketing in Orlando. 
+                            <div class="my-3 font-semibold text-rose-900 dyn-ref-voicemail">
+                                <!-- Dynamic Voicemail Text -->
+                            </div>
+                            I reviewed SEMW’s online presence and was impressed by the company’s legacy and the level of work your team handles."
+                            <br/><br/>
+                            "I found a few specific opportunities to help ensure the right industrial and facility decision-makers find SEMW, validate its expertise, and contact you when they need service."
+                            <br/><br/>
+                            "I would value 20 minutes to share the findings—no generic pitch."
+                            <br/><br/>
+                            <div class="bg-white p-4 rounded-lg border border-rose-200 font-bold text-rose-950 flex flex-col space-y-2">
+                                <span>"My number is <span class="bg-rose-100 px-2 py-1 rounded">[Your Number]</span>."</span>
+                                <span>"Again, Michael Pitts with The Gentleman of Marketing. Thank you.”</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB: EMAIL -->
+                <div id="tab-email" class="tab-content hidden h-full">
+                    <div class="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-200 max-w-4xl mx-auto fade-in">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between mb-6 border-b border-slate-100 pb-4 space-y-4 md:space-y-0">
+                            <div class="flex items-center space-x-3 text-slate-800">
+                                <i data-lucide="mail" width="28" height="28" class="text-blue-500"></i>
+                                <h2 class="text-2xl font-bold">Follow-up Email</h2>
+                            </div>
+                            <button 
+                                id="copyEmailBtn"
+                                class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors flex items-center justify-center space-x-2"
+                            >
+                                <i data-lucide="copy" width="18" height="18"></i>
+                                <span>Copy Email Template</span>
+                            </button>
+                        </div>
+
+                        <div class="space-y-4">
+                            <div class="bg-slate-50 p-4 rounded-lg border border-slate-200">
+                                <span class="text-xs font-bold text-slate-500 uppercase">Subject Line</span>
+                                <div id="dyn-email-subject" class="text-slate-900 font-semibold mt-1"></div>
+                            </div>
+                            
+                            <div class="bg-white p-6 rounded-lg border border-slate-200 font-mono text-sm leading-relaxed text-slate-700 whitespace-pre-wrap"><span id="dyn-email-body-ref"></span> I spent time reviewing Stewart’s Electric Motor Works’ online presence and was impressed by the company’s long-standing reputation, the technical caliber of the work, and the pride your team takes in it.
+
+I prepared a brief visibility snapshot that found SEMW already has meaningful authority in local and AI-driven search. I also identified several practical opportunities to strengthen how the company is found, validated, and contacted by the right facility and industrial decision-makers.
+
+My focus would not be generic social-media activity or simply generating more leads. It would be helping SEMW capture more of the right opportunities through stronger listings, review momentum, service-specific search visibility, website conversion, and measurable demand capture.
+
+Would you be open to a 20-minute conversation next week? I’m available [Option 1] or [Option 2].
+
+Best,
+
+Michael Pitts
+The Gentleman of Marketing
+[Phone] | [Email] | [Website]</div>
+                            
+                            <div class="bg-amber-50 p-4 rounded-lg border border-amber-200 flex items-start space-x-3 text-sm text-amber-800">
+                                <i data-lucide="info" class="flex-shrink-0 mt-0.5" width="16" height="16"></i>
+                                <p>Don't forget to replace <strong>[Option 1]</strong>, <strong>[Option 2]</strong>, and your contact info in the signature before sending!</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+        
+        <!-- Status Bar -->
+        <footer class="bg-slate-800 text-slate-400 text-xs py-2 px-4 flex justify-between items-center shrink-0">
+            <span>Prospect: Rebecca (SEMW)</span>
+            <span id="footer-config">Referral Config: Named</span>
+        </footer>
+    </div>
+
+    <script>
+        // Initialize Icons
+        lucide.createIcons();
+
+        // Application State
+        let state = {
+            empName: "",
+            hasPermission: true,
+            activeObjection: null
+        };
+
+        // DOM Elements
+        const setupView = document.getElementById('setup-view');
+        const appView = document.getElementById('app-view');
+        const empNameInput = document.getElementById('empNameInput');
+        const permCheckbox = document.getElementById('permCheckbox');
+        const startBtn = document.getElementById('startBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        
+        // Setup -> App Transition
+        startBtn.addEventListener('click', () => {
+            state.empName = empNameInput.value.trim() || '[Employee Name]';
+            state.hasPermission = permCheckbox.checked;
+            
+            updateDynamicContent();
+            
+            setupView.classList.add('hidden');
+            appView.classList.remove('hidden');
+            appView.classList.add('flex');
+        });
+
+        // App -> Setup Transition
+        resetBtn.addEventListener('click', () => {
+            appView.classList.add('hidden');
+            appView.classList.remove('flex');
+            setupView.classList.remove('hidden');
+        });
+
+        // Function to update all text based on variables
+        function updateDynamicContent() {
+            const name = state.empName;
+            const perm = state.hasPermission;
+
+            // Generate Strings
+            const refStandard = perm 
+                ? `${name} at Stewart’s suggested I reach out to you.` 
+                : `A member of the SEMW team suggested I reach out to you.`;
+                
+            const refGatekeeper = perm
+                ? `${name} at Stewart’s Electric Motor Works recommended I contact Rebecca`
+                : `A member of the SEMW team suggested I contact Rebecca`;
+                
+            const refVoicemail = perm
+                ? `${name} at SEMW suggested I reach out.`
+                : `A member of the SEMW team suggested I reach out.`;
+                
+            const emailSub = perm
+                ? `Introduction via ${name} — a few SEMW visibility opportunities`
+                : `Introduction — a few SEMW visibility opportunities`;
+                
+            const emailBodyRef = perm
+                ? `Hi Rebecca,\n\n${name} at SEMW suggested I reach out and said it could be worthwhile for us to connect.`
+                : `Hi Rebecca,\n\n${name} at SEMW suggested I reach out and said it could be worthwhile for us to connect.`; // Wait, anonymous should say "A member"
+            
+            const emailBodyRefCorrected = perm
+                ? `Hi Rebecca,\n\n${name} at SEMW suggested I reach out and said it could be worthwhile for us to connect.`
+                : `Hi Rebecca,\n\nA member of the SEMW team suggested I reach out and said it could be worthwhile for us to connect.`;
+
+            const objWho = perm
+                ? `“It was ${name}. I want to respect their position, so I won’t put words in their mouth. They simply thought it made sense for us to connect because of the work I do helping businesses improve how they are found and chosen online.”`
+                : `“A member of the SEMW team suggested I reach out. I respect their privacy, so I would rather not use their name without permission—but they spoke positively about the company and thought a conversation could be worthwhile.”`;
+
+            // Inject into DOM
+            document.querySelectorAll('.dyn-ref-standard').forEach(el => el.innerText = refStandard);
+            document.querySelectorAll('.dyn-ref-gatekeeper').forEach(el => el.innerText = refGatekeeper);
+            document.querySelectorAll('.dyn-ref-voicemail').forEach(el => el.innerText = refVoicemail);
+            document.getElementById('dyn-email-subject').innerText = emailSub;
+            document.getElementById('dyn-email-body-ref').innerText = emailBodyRefCorrected;
+            document.getElementById('dyn-obj-who').innerText = objWho;
+            document.getElementById('footer-config').innerText = `Referral Config: ${perm ? 'Named' : 'Anonymous'}`;
+        }
+
+        // Tab Switching Logic
+        const tabs = document.querySelectorAll('.tab-content');
+        const navBtns = document.querySelectorAll('.nav-btn');
+
+        navBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                // Remove active classes from all buttons
+                navBtns.forEach(b => {
+                    b.classList.remove('bg-blue-50', 'text-blue-700', 'bg-indigo-50', 'text-indigo-700', 'bg-rose-50', 'text-rose-700', 'bg-emerald-50', 'text-emerald-700');
+                    b.classList.add('text-slate-600');
+                });
+                
+                // Hide all tabs
+                tabs.forEach(t => t.classList.add('hidden'));
+                
+                // Show selected tab & set active styling
+                const targetId = btn.getAttribute('data-tab');
+                document.getElementById(targetId).classList.remove('hidden');
+                
+                btn.classList.remove('text-slate-600');
+                if(targetId === 'tab-call') btn.classList.add('bg-blue-50', 'text-blue-700');
+                if(targetId === 'tab-gatekeeper') btn.classList.add('bg-indigo-50', 'text-indigo-700');
+                if(targetId === 'tab-voicemail') btn.classList.add('bg-rose-50', 'text-rose-700');
+                if(targetId === 'tab-email') btn.classList.add('bg-emerald-50', 'text-emerald-700');
+            });
+        });
+
+        // Rushed Checkbox Toggle
+        const rushedCheckbox = document.getElementById('rushedCheckbox');
+        const stdScript = document.getElementById('standard-script');
+        const rushedScript = document.getElementById('rushed-script');
+        
+        rushedCheckbox.addEventListener('change', (e) => {
+            if (e.target.checked) {
+                stdScript.classList.add('hidden');
+                rushedScript.classList.remove('hidden');
+            } else {
+                stdScript.classList.remove('hidden');
+                rushedScript.classList.add('hidden');
+            }
+        });
+
+        // Objection Handling Logic
+        const objOverlay = document.getElementById('objection-overlay');
+        const objContents = document.querySelectorAll('.obj-content');
+        const objTriggers = document.querySelectorAll('.obj-btn-trigger');
+        const closeObjBtn = document.getElementById('closeObjectionBtn');
+
+        function openObjection(objId) {
+            // Hide all contents
+            objContents.forEach(content => content.classList.add('hidden'));
+            // Reset button styles
+            objTriggers.forEach(btn => {
+                btn.classList.remove('bg-amber-100', 'border-amber-300', 'text-amber-900');
+                btn.classList.add('bg-slate-50', 'border-slate-200', 'text-slate-700');
+            });
+
+            // Show relevant content
+            const targetContent = document.getElementById(`obj-${objId}`);
+            if (targetContent) {
+                objOverlay.classList.remove('hidden');
+                targetContent.classList.remove('hidden');
+                
+                // Highlight active button (if it exists)
+                objTriggers.forEach(btn => {
+                    if (btn.getAttribute('data-obj') === objId || 
+                       (objId === 'send_info_insists' && btn.getAttribute('data-obj') === 'send_info')) {
+                        btn.classList.remove('bg-slate-50', 'border-slate-200', 'text-slate-700');
+                        btn.classList.add('bg-amber-100', 'border-amber-300', 'text-amber-900');
+                    }
+                });
+            }
+        }
+
+        objTriggers.forEach(btn => {
+            btn.addEventListener('click', () => {
+                openObjection(btn.getAttribute('data-obj'));
+            });
+        });
+
+        closeObjBtn.addEventListener('click', () => {
+            objOverlay.classList.add('hidden');
+            objTriggers.forEach(btn => {
+                btn.classList.remove('bg-amber-100', 'border-amber-300', 'text-amber-900');
+                btn.classList.add('bg-slate-50', 'border-slate-200', 'text-slate-700');
+            });
+        });
+
+        // Email Copy Function
+        document.getElementById('copyEmailBtn').addEventListener('click', function() {
+            const name = state.empName;
+            const perm = state.hasPermission;
+            
+            const subject = perm 
+                ? `Introduction via ${name} — a few SEMW visibility opportunities`
+                : `Introduction — a few SEMW visibility opportunities`;
+                
+            const emailBody = `Hi Rebecca,\n\n${perm ? `${name} at SEMW suggested I reach out and said it could be worthwhile for us to connect.` : `A member of the SEMW team suggested I reach out and said it could be worthwhile for us to connect.`} I spent time reviewing Stewart’s Electric Motor Works’ online presence and was impressed by the company’s long-standing reputation, the technical caliber of the work, and the pride your team takes in it.\n\nI prepared a brief visibility snapshot that found SEMW already has meaningful authority in local and AI-driven search. I also identified several practical opportunities to strengthen how the company is found, validated, and contacted by the right facility and industrial decision-makers.\n\nMy focus would not be generic social-media activity or simply generating more leads. It would be helping SEMW capture more of the right opportunities through stronger listings, review momentum, service-specific search visibility, website conversion, and measurable demand capture.\n\nWould you be open to a 20-minute conversation next week? I’m available [Option 1] or [Option 2].\n\nBest,\n\nMichael Pitts\nThe Gentleman of Marketing\n[Phone] | [Email] | [Website]`;
+
+            navigator.clipboard.writeText(`Subject: ${subject}\n\n${emailBody}`);
+            
+            // Visual feedback
+            const btn = this;
+            const originalHTML = btn.innerHTML;
+            btn.innerHTML = '<i data-lucide="check" width="18" height="18"></i> <span>Copied to Clipboard!</span>';
+            btn.classList.add('bg-green-600', 'hover:bg-green-700');
+            btn.classList.remove('bg-slate-800', 'hover:bg-slate-700');
+            lucide.createIcons();
+            
+            setTimeout(() => {
+                btn.innerHTML = originalHTML;
+                btn.classList.remove('bg-green-600', 'hover:bg-green-700');
+                btn.classList.add('bg-slate-800', 'hover:bg-slate-700');
+                lucide.createIcons();
+            }, 3000);
+        });
+
+    </script>
+</body>
+</html>
